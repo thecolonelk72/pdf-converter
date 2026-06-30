@@ -38,6 +38,7 @@ Notes / limitations:
 """
 
 import argparse
+import os
 import sys
 
 import pdfplumber
@@ -103,7 +104,72 @@ def build_docx_from_pdf(pdf_path, docx_path, font_name="Courier New", font_size=
     return total_pages
 
 
+def _strip_quotes(s):
+    """Allow users to drag-and-drop a file into the console, which often
+    wraps the path in quotes, or paste a quoted path."""
+    s = s.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        s = s[1:-1]
+    return s.strip()
+
+
+def run_interactive():
+    """Used when the script (or .exe) is run with no arguments, e.g. by
+    double-clicking it in Windows Explorer. Prompts the user for input
+    instead of failing with an argparse usage error."""
+    print("=" * 60)
+    print(" PDF to DOCX (layout preserved, font/size NOT preserved)")
+    print("=" * 60)
+    print()
+
+    while True:
+        raw = input("Drag in (or type/paste the path to) your PDF file: ").strip()
+        pdf_path = _strip_quotes(raw)
+        if not pdf_path:
+            continue
+        if not os.path.isfile(pdf_path):
+            print(f"  Could not find a file at: {pdf_path}\n")
+            continue
+        if not pdf_path.lower().endswith(".pdf"):
+            confirm = input("  That doesn't end in .pdf -- continue anyway? (y/n): ").strip().lower()
+            if confirm != "y":
+                continue
+        break
+
+    default_out = os.path.splitext(pdf_path)[0] + ".docx"
+    raw_out = input(f"Output .docx path [press Enter for: {default_out}]: ").strip()
+    docx_path = _strip_quotes(raw_out) if raw_out else default_out
+
+    raw_font = input("Font to use for all text [press Enter for: Courier New]: ").strip()
+    font_name = raw_font if raw_font else "Courier New"
+
+    raw_size = input("Font size in points [press Enter for: 9]: ").strip()
+    try:
+        font_size = float(raw_size) if raw_size else 9.0
+    except ValueError:
+        print("  Invalid size entered, using default of 9.")
+        font_size = 9.0
+
+    print()
+    print("Converting...")
+    try:
+        pages = build_docx_from_pdf(pdf_path, docx_path, font_name, font_size)
+    except Exception as e:
+        print(f"\nError: {e}")
+        input("\nPress Enter to close...")
+        sys.exit(1)
+
+    print(f"\nDone. Converted {pages} page(s) to:\n  {docx_path}")
+    print(f"Font used: {font_name}, size: {font_size}pt (original PDF fonts/sizes discarded as requested).")
+    input("\nPress Enter to close...")
+
+
 def main():
+    # No arguments (typical when double-clicked as a .exe) -> interactive mode
+    if len(sys.argv) == 1:
+        run_interactive()
+        return
+
     parser = argparse.ArgumentParser(
         description="Convert a PDF to a .docx file, preserving layout but not font/size."
     )
