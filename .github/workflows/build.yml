@@ -1,0 +1,26 @@
+name: Build EXE
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pdfplumber python-docx pyinstaller
+
+      - name: Build exe
+        run: pyinstaller --onefile pdf_to_docx_layout.py
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf_to_docx_layout
+          path: dist/pdf_to_docx_layout.exe
